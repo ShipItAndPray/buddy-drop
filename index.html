@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BuddyDrop -- Daily Sightings Archive</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0d1117;--surface:#161b22;--border:#30363d;--text:#e6edf3;
+  --muted:#8b949e;--accent:#58a6ff;--gold:#f0c040;--green:#3fb950;
+  --red:#f85149;--purple:#bc8cff;--font:'Courier New',Courier,monospace;
+}
+body{background:var(--bg);color:var(--text);font-family:var(--font);line-height:1.5;min-height:100vh}
+a{color:var(--accent);text-decoration:none}
+h1,h2,h3{font-weight:700;letter-spacing:-.02em}
+
+/* Newspaper layout */
+.container{max-width:960px;margin:0 auto;padding:16px}
+header{text-align:center;border-bottom:3px double var(--border);padding:24px 0 16px;margin-bottom:24px}
+header h1{font-size:2rem;text-transform:uppercase;letter-spacing:.15em}
+header .tagline{color:var(--muted);font-size:.85rem;margin-top:4px}
+
+/* Submit form */
+.submit-box{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:16px;margin-bottom:24px}
+.submit-box h2{font-size:1rem;margin-bottom:12px;color:var(--accent)}
+.form-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.form-row input,.form-row select{background:var(--bg);border:1px solid var(--border);color:var(--text);padding:6px 10px;border-radius:4px;font-family:var(--font);font-size:.85rem;flex:1;min-width:120px}
+.form-row select{flex:0 0 140px}
+.btn{background:var(--accent);color:#000;border:none;padding:8px 16px;border-radius:4px;cursor:pointer;font-family:var(--font);font-weight:700;font-size:.85rem}
+.btn:hover{opacity:.85}
+.btn-gold{background:var(--gold)}
+.btn-green{background:var(--green)}
+.btn-red{background:var(--red);color:#fff}
+.btn-sm{padding:4px 10px;font-size:.75rem}
+
+/* Stats bar */
+.stats-bar{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:24px}
+.stat-card{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:12px;text-align:center}
+.stat-card .num{font-size:1.5rem;font-weight:700;color:var(--accent)}
+.stat-card .label{font-size:.7rem;color:var(--muted);text-transform:uppercase}
+
+/* Day tabs */
+.day-tabs{display:flex;gap:4px;margin-bottom:16px;overflow-x:auto;padding-bottom:4px}
+.day-tab{background:var(--surface);border:1px solid var(--border);border-radius:4px 4px 0 0;padding:6px 14px;cursor:pointer;font-size:.75rem;color:var(--muted);white-space:nowrap}
+.day-tab.active{background:var(--border);color:var(--text);border-bottom-color:var(--border)}
+
+/* Sightings feed */
+.feed{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px;margin-bottom:24px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:14px;position:relative;transition:border-color .2s}
+.card.rarest{border-color:var(--gold);box-shadow:0 0 12px rgba(240,192,64,.15)}
+.card .sprite{white-space:pre;font-size:11px;line-height:1.2;color:var(--green);margin-bottom:8px}
+.card .meta{font-size:.75rem;color:var(--muted)}
+.card .species-name{font-weight:700;font-size:.9rem}
+.card .rarity-badge{display:inline-block;padding:1px 6px;border-radius:3px;font-size:.65rem;font-weight:700;text-transform:uppercase;margin-left:6px}
+.rarity-common .rarity-badge{background:#30363d;color:#8b949e}
+.rarity-uncommon .rarity-badge{background:#1a3a1a;color:#3fb950}
+.rarity-rare .rarity-badge{background:#1a2a4a;color:#58a6ff}
+.rarity-epic .rarity-badge{background:#2a1a3a;color:#bc8cff}
+.rarity-legendary .rarity-badge{background:#3a2a0a;color:#f0c040}
+.source-badge{display:inline-block;padding:1px 6px;border-radius:3px;font-size:.65rem;background:#1a2a3a;color:var(--accent);margin-left:4px}
+
+/* Compress panel */
+.compress-panel{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:16px;margin-bottom:24px}
+.compress-panel h2{font-size:1rem;margin-bottom:10px;color:var(--gold)}
+.compress-stats{font-size:.8rem;color:var(--muted);margin-top:8px}
+.compress-stats span{color:var(--text);font-weight:700}
+
+/* Actions */
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:24px}
+
+/* Footer */
+footer{text-align:center;padding:24px 0;color:var(--muted);font-size:.7rem;border-top:1px solid var(--border)}
+
+@media(max-width:600px){
+  header h1{font-size:1.3rem}
+  .feed{grid-template-columns:1fr}
+  .form-row{flex-direction:column}
+  .form-row select{flex:1}
+}
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>BuddyDrop</h1>
+    <div class="tagline">Daily Sightings Archive &mdash; Track the Rarest Finds</div>
+  </header>
+
+  <!-- Submit -->
+  <div class="submit-box">
+    <h2>&gt; Submit a Sighting</h2>
+    <div class="form-row">
+      <input id="inp-user" type="text" placeholder="Username" maxlength="40">
+      <input id="inp-screenshot" type="text" placeholder="Screenshot URL (optional)">
+      <select id="inp-source">
+        <option value="X">X / Twitter</option>
+        <option value="GitHub">GitHub</option>
+        <option value="Discord">Discord</option>
+        <option value="Slack">Slack</option>
+      </select>
+      <button class="btn" onclick="submitSighting()">Report</button>
+    </div>
+  </div>
+
+  <!-- Stats -->
+  <div class="stats-bar" id="stats-bar"></div>
+
+  <!-- Day tabs -->
+  <div class="day-tabs" id="day-tabs"></div>
+
+  <!-- Feed -->
+  <div class="feed" id="feed"></div>
+
+  <!-- Actions -->
+  <div class="actions">
+    <button class="btn btn-gold" onclick="compressArchive()">Compress Archive</button>
+    <button class="btn btn-green" onclick="exportJSON()">Export as JSON</button>
+  </div>
+
+  <!-- Compress panel (hidden) -->
+  <div class="compress-panel" id="compress-panel" style="display:none">
+    <h2>Archive Compression</h2>
+    <div id="compress-output"></div>
+  </div>
+
+  <footer>
+    BuddyDrop &copy; 2026 ShipItAndPray &mdash; Not affiliated with Anthropic.
+    <br>Built for the /buddy community.
+  </footer>
+</div>
+
+<script>
+// ============================================================
+// Mulberry32 PRNG
+// ============================================================
+function mulberry32(seed) {
+  return function() {
+    seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = t + Math.imul(t ^ (t >>> 7), 61 | t) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function hashStr(s) {
+  let h = 0;
+  for (let i = 0; i < s.length; i++) h = ((h << 5) - h + s.charCodeAt(i)) | 0;
+  return h >>> 0;
+}
+
+// ============================================================
+// 18 Species + ASCII Sprites (5 lines x 12 chars)
+// ============================================================
+const SPECIES = [
+  { name: 'Duck',      rarity: 'Common',    sprite: "    __      \n  >(' )     \n   )/       \n  /`--.     \n ^^^^^      " },
+  { name: 'Goose',     rarity: 'Common',    sprite: "    ___     \n  /'  >     \n  |  |      \n  | _/      \n ^^^^^      " },
+  { name: 'Blob',      rarity: 'Common',    sprite: "   .--.     \n  ( oo )    \n  | -- |    \n  '-..-'    \n            " },
+  { name: 'Cat',       rarity: 'Common',    sprite: "  /\\_/\\     \n ( o.o )    \n  > ^ <     \n /|   |\\    \n (___)__)   " },
+  { name: 'Penguin',   rarity: 'Common',    sprite: "   (o)      \n  /| |\\     \n  \\| |/     \n   | |      \n  _|_|_     " },
+  { name: 'Turtle',    rarity: 'Common',    sprite: "    _____   \n  /  o  \\   \n |_______|  \n  / / \\ \\   \n            " },
+  { name: 'Snail',     rarity: 'Common',    sprite: "     @_@    \n   _/   \\   \n  (_____/   \n ~~~~~~~~~~  \n            " },
+  { name: 'Rabbit',    rarity: 'Uncommon',  sprite: "  (\\  /)    \n  ( o.o)    \n  c(\")(\")   \n   |  |     \n            " },
+  { name: 'Owl',       rarity: 'Uncommon',  sprite: "   {o,o}    \n   |)__)    \n   -\"-\"-    \n   ^ ^ ^    \n            " },
+  { name: 'Mushroom',  rarity: 'Uncommon',  sprite: "   .---.    \n  / o o \\   \n  \\_____/   \n    | |     \n   _|_|_    " },
+  { name: 'Cactus',    rarity: 'Uncommon',  sprite: "    |       \n   /|\\      \n  | | |     \n  | | |     \n  \\___/     " },
+  { name: 'Robot',     rarity: 'Uncommon',  sprite: "  [=o=]     \n  /| |\\     \n   | |      \n  [===]     \n  d   b     " },
+  { name: 'Ghost',     rarity: 'Rare',      sprite: "   .---.    \n  | o o |   \n  |  ^  |   \n  | --- |   \n  ^^^ ^^^   " },
+  { name: 'Octopus',   rarity: 'Rare',      sprite: "   .---.    \n  (o   o)   \n  /|||||\\   \n / ||||| \\  \n            " },
+  { name: 'Dragon',    rarity: 'Epic',      sprite: "   /\\_/\\    \n  ( o.o)>   \n  /|  |\\~   \n ~/ /\\ \\~   \n  ^^^^^^    " },
+  { name: 'Axolotl',   rarity: 'Epic',      sprite: "  \\(^.^)/   \n   |   |    \n  /~~~~~\\   \n |  o o  |  \n  \\_____/   " },
+  { name: 'Capybara',  rarity: 'Legendary', sprite: "   .-\"\"\"-. \n  / o   o \\ \n |   ___   |\n  \\_______/ \n  /       \\ " },
+  { name: 'Chonk',     rarity: 'Legendary', sprite: "  /\\_____/\\\n ( o     o )\n (    >    )\n (  =====  )\n  \\_______/ " },
+];
+
+const RARITY_ORDER = ['Common','Uncommon','Rare','Epic','Legendary'];
+const RARITY_WEIGHTS = { Common: 60, Uncommon: 25, Rare: 10, Epic: 4, Legendary: 1 };
+const SOURCES = ['X','GitHub','Discord','Slack'];
+
+// ============================================================
+// Species from username (deterministic)
+// ============================================================
+function speciesFromUsername(username) {
+  const rng = mulberry32(hashStr(username));
+  // Pick rarity
+  const roll = rng() * 100;
+  let cumul = 0, rarity = 'Common';
+  for (const r of RARITY_ORDER) {
+    cumul += RARITY_WEIGHTS[r];
+    if (roll < cumul) { rarity = r; break; }
+  }
+  // Pick species within rarity
+  const pool = SPECIES.filter(s => s.rarity === rarity);
+  const idx = Math.floor(rng() * pool.length);
+  return pool[idx];
+}
+
+// ============================================================
+// localStorage helpers
+// ============================================================
+function dayKey(date) {
+  const d = date || new Date();
+  return d.toISOString().slice(0, 10);
+}
+
+function getSightings(key) {
+  try { return JSON.parse(localStorage.getItem('bd_' + key)) || []; }
+  catch { return []; }
+}
+
+function saveSightings(key, arr) {
+  localStorage.setItem('bd_' + key, JSON.stringify(arr));
+}
+
+// ============================================================
+// Seeded historical data for past 7 days
+// ============================================================
+function seedHistorical() {
+  const SEED_USERS = [
+    'karpathy','swyx','levelsio','shbhrsaha','jxnlco','rauchg','natfriedman',
+    'piloterr','amasad','iximiuz','t3dotgg','ThePrimeagen','dan_abramov',
+    'addyosmani','kelseyhightower','maboroshi','copilot_dev','tensorfolk',
+    'prompt_ninja','agi_seeker','llm_whisperer','code_sommelier',
+    'vibe_coder','ship_or_die','yolo_deployer','gpu_hoarder','token_miser',
+    'gradient_goblin','weight_watcher','loss_landscape','epoch_rider',
+    'batch_norm_bro','dropout_queen','sigmoid_surfer','softmax_stan'
+  ];
+
+  const today = new Date();
+  for (let d = 1; d <= 7; d++) {
+    const date = new Date(today);
+    date.setDate(date.getDate() - d);
+    const key = dayKey(date);
+    if (getSightings(key).length > 0) continue; // don't overwrite
+
+    const daySeed = mulberry32(hashStr(key));
+    const count = 5 + Math.floor(daySeed() * 12);
+    const sightings = [];
+    for (let i = 0; i < count; i++) {
+      const userIdx = Math.floor(daySeed() * SEED_USERS.length);
+      const user = SEED_USERS[userIdx];
+      const sp = speciesFromUsername(user + key + i);
+      const hour = Math.floor(daySeed() * 24);
+      const min = Math.floor(daySeed() * 60);
+      const ts = new Date(date);
+      ts.setHours(hour, min, 0, 0);
+      sightings.push({
+        id: 'seed_' + key + '_' + i,
+        username: user,
+        species: sp.name,
+        rarity: sp.rarity,
+        source: SOURCES[Math.floor(daySeed() * SOURCES.length)],
+        screenshot: '',
+        timestamp: ts.toISOString()
+      });
+    }
+    saveSightings(key, sightings);
+  }
+}
+
+// ============================================================
+// Submit sighting
+// ============================================================
+function submitSighting() {
+  const user = document.getElementById('inp-user').value.trim();
+  if (!user) { alert('Enter a username'); return; }
+  const screenshot = document.getElementById('inp-screenshot').value.trim();
+  const source = document.getElementById('inp-source').value;
+  const sp = speciesFromUsername(user);
+  const key = dayKey();
+  const sightings = getSightings(key);
+  sightings.unshift({
+    id: Date.now().toString(36),
+    username: user,
+    species: sp.name,
+    rarity: sp.rarity,
+    source,
+    screenshot,
+    timestamp: new Date().toISOString()
+  });
+  saveSightings(key, sightings);
+  document.getElementById('inp-user').value = '';
+  document.getElementById('inp-screenshot').value = '';
+  renderDay(key);
+}
+
+// ============================================================
+// Render
+// ============================================================
+let currentDay = dayKey();
+
+function renderDayTabs() {
+  const el = document.getElementById('day-tabs');
+  let html = '';
+  const today = new Date();
+  for (let d = 0; d < 8; d++) {
+    const date = new Date(today);
+    date.setDate(date.getDate() - d);
+    const key = dayKey(date);
+    const label = d === 0 ? 'Today' : d === 1 ? 'Yesterday' : key.slice(5);
+    const active = key === currentDay ? ' active' : '';
+    html += `<div class="day-tab${active}" onclick="switchDay('${key}')">${label}</div>`;
+  }
+  el.innerHTML = html;
+}
+
+function switchDay(key) {
+  currentDay = key;
+  renderDayTabs();
+  renderDay(key);
+}
+
+function renderDay(key) {
+  const sightings = getSightings(key);
+  renderStats(sightings);
+  renderFeed(sightings);
+}
+
+function renderStats(sightings) {
+  const el = document.getElementById('stats-bar');
+  const total = sightings.length;
+  const speciesCount = {};
+  let rarestIdx = -1, rarestRank = -1;
+  sightings.forEach((s, i) => {
+    speciesCount[s.species] = (speciesCount[s.species] || 0) + 1;
+    const rank = RARITY_ORDER.indexOf(s.rarity);
+    if (rank > rarestRank) { rarestRank = rank; rarestIdx = i; }
+  });
+  const uniqueSpecies = Object.keys(speciesCount).length;
+  const rarestName = rarestIdx >= 0 ? sightings[rarestIdx].species : '--';
+  const rarestRarity = rarestIdx >= 0 ? sightings[rarestIdx].rarity : '';
+
+  // Species breakdown
+  const breakdown = RARITY_ORDER.map(r => {
+    const count = sightings.filter(s => s.rarity === r).length;
+    return count > 0 ? `${r}: ${count}` : null;
+  }).filter(Boolean).join(', ') || '--';
+
+  el.innerHTML = `
+    <div class="stat-card"><div class="num">${total}</div><div class="label">Total Sightings</div></div>
+    <div class="stat-card"><div class="num">${uniqueSpecies}</div><div class="label">Unique Species</div></div>
+    <div class="stat-card"><div class="num" style="color:var(--gold)">${rarestName}</div><div class="label">Rarest Find${rarestRarity ? ' (' + rarestRarity + ')' : ''}</div></div>
+    <div class="stat-card"><div class="num" style="font-size:.85rem;color:var(--muted)">${breakdown}</div><div class="label">Rarity Breakdown</div></div>
+  `;
+}
+
+function renderFeed(sightings) {
+  const el = document.getElementById('feed');
+  if (!sightings.length) {
+    el.innerHTML = '<div style="color:var(--muted);text-align:center;grid-column:1/-1;padding:40px 0">No sightings yet. Be the first to report!</div>';
+    return;
+  }
+
+  // Find rarest
+  let rarestRank = -1;
+  sightings.forEach(s => {
+    const rank = RARITY_ORDER.indexOf(s.rarity);
+    if (rank > rarestRank) rarestRank = rank;
+  });
+
+  el.innerHTML = sightings.map(s => {
+    const sp = SPECIES.find(x => x.name === s.species) || SPECIES[0];
+    const rarityClass = 'rarity-' + s.rarity.toLowerCase();
+    const isRarest = RARITY_ORDER.indexOf(s.rarity) === rarestRank;
+    const time = new Date(s.timestamp);
+    const timeStr = time.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    return `<div class="card ${rarityClass}${isRarest ? ' rarest' : ''}">
+      <div class="sprite">${escHtml(sp.sprite)}</div>
+      <div>
+        <span class="species-name">${escHtml(sp.name)}</span>
+        <span class="rarity-badge">${s.rarity}</span>
+        <span class="source-badge">${escHtml(s.source)}</span>
+      </div>
+      <div class="meta">
+        Spotted by <strong>${escHtml(s.username)}</strong> at ${timeStr}
+        ${s.screenshot ? ' &middot; <a href="' + escAttr(s.screenshot) + '" target="_blank">screenshot</a>' : ''}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function escHtml(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function escAttr(s) { return escHtml(s); }
+
+// ============================================================
+// Compress Archive
+// ============================================================
+function compressArchive() {
+  const key = currentDay;
+  const sightings = getSightings(key);
+  if (!sightings.length) { alert('No sightings to compress'); return; }
+
+  const raw = JSON.stringify(sightings);
+  const rawBytes = new TextEncoder().encode(raw).length;
+  // Simulated brotli: base64 of raw JSON (base64 is ~33% larger, but we simulate
+  // compression by showing a realistic ratio based on typical brotli on JSON)
+  const b64 = btoa(unescape(encodeURIComponent(raw)));
+  const b64Bytes = b64.length;
+  // Simulate actual brotli ratio (~15-25% of original for repetitive JSON)
+  const simRatio = 0.18 + (Math.random() * 0.08);
+  const simCompressed = Math.floor(rawBytes * simRatio);
+
+  const panel = document.getElementById('compress-panel');
+  const output = document.getElementById('compress-output');
+  panel.style.display = 'block';
+  output.innerHTML = `
+    <div class="compress-stats">
+      Day: <span>${key}</span> &middot; Sightings: <span>${sightings.length}</span><br>
+      Raw JSON: <span>${rawBytes.toLocaleString()} bytes</span><br>
+      Base64 encoding: <span>${b64Bytes.toLocaleString()} bytes</span><br>
+      Simulated Brotli: <span>${simCompressed.toLocaleString()} bytes</span>
+      (<span style="color:var(--green)">${((1 - simRatio) * 100).toFixed(1)}% reduction</span>)<br><br>
+      <textarea style="width:100%;height:80px;background:var(--bg);color:var(--muted);border:1px solid var(--border);border-radius:4px;font-family:var(--font);font-size:.7rem;resize:vertical;padding:6px"
+        readonly>${b64.slice(0, 500)}${b64.length > 500 ? '...' : ''}</textarea>
+    </div>
+  `;
+}
+
+// ============================================================
+// Export JSON
+// ============================================================
+function exportJSON() {
+  const key = currentDay;
+  const sightings = getSightings(key);
+  if (!sightings.length) { alert('No sightings to export'); return; }
+  const blob = new Blob([JSON.stringify(sightings, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `buddydrop-${key}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+// ============================================================
+// Init
+// ============================================================
+seedHistorical();
+renderDayTabs();
+renderDay(currentDay);
+</script>
+</body>
+</html>
